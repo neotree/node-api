@@ -44,8 +44,9 @@ const removeConfidentialData = () => (req, res) => {
 };
 
 const countByUidPrefix = () => (req, res) => {
+  const uidPrefix = `${req.query.uid_prefix || ''}`.toLowerCase();
   // The prefix is a bind parameter. It keeps LIKE's matching as before: `%` and `_` in it are wildcards.
-  pool.query("SELECT count(*) FROM public.sessions WHERE uid LIKE $1 || '%'", [`${req.query.uid_prefix}`], (e, rslts) => {
+  pool.query("SELECT count(*) FROM public.sessions WHERE LOWER(uid) LIKE $1 || '%'", [uidPrefix], (e, rslts) => {
     if (e) {
       logFailure('Counting sessions by uid prefix failed', e);
       return res.status(500).json({ error: 'Could not count sessions' });
@@ -119,9 +120,9 @@ const getSessionByTableId = () => (request, response) => {
 };
 
 const getSessionsByUID = () => (request, response) => {
-  const uid = request.query.uid
+  const uid = `${request.query.uid || ''}`.toLowerCase();
 
-  pool.query('SELECT id, ingested_at, data FROM public.sessions WHERE uid = ($1)', [uid], (error, results) => {
+  pool.query('SELECT id, ingested_at, data FROM public.sessions WHERE LOWER(uid) = ($1)', [uid], (error, results) => {
     if (error) throw error;
 
     var jsonString = JSON.stringify(results.rows);
@@ -132,13 +133,13 @@ const getSessionsByUID = () => (request, response) => {
 };
 
 const getLocalSessionsByUID = () => (request, response) => {
-  const uid = request.query.uid
+  const uid = `${request.query.uid || ''}`.toLowerCase();
   const hospital_id = request.query.hospital
    const sec = process.env.LOCAL_SERVER_SECRET
   pool.query(
     `SELECT DISTINCT ON (uid,scriptid) id, scriptid, ingested_at, data 
      FROM public.sessions 
-     WHERE uid = ($1) AND data->>'hospital_id' = ($2)
+     WHERE LOWER(uid) = ($1) AND data->>'hospital_id' = ($2)
      ORDER BY uid,scriptid, ingested_at DESC`,
     [uid, hospital_id],
     (error, results) => {
